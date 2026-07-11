@@ -1,0 +1,24 @@
+{
+  "name": "janggi-online",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Kakao-Janggi-style online Korean chess service",
+  "workspaces": [
+    "packages/engine",
+    "packages/protocol",
+    "packages/ai",
+    "packages/web",
+    "packages/server"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc -b",
+    "dev:web": "npm run dev --workspace @janggi/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}

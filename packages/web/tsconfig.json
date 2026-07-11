@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "paths": {
+      "@janggi/engine": ["../engine/src/index.ts"],
+      "@janggi/protocol": ["../protocol/src/index.ts"],
+      "@janggi/ai": ["../ai/src/index.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

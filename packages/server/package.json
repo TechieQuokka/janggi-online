@@ -1,0 +1,19 @@
+{
+  "name": "@janggi/server",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:init": "wrangler d1 execute janggi-db --local --file=./src/db/schema.sql"
+  },
+  "dependencies": {
+    "@janggi/engine": "*",
+    "@janggi/protocol": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241106.0",
+    "wrangler": "^3.86.0"
+  }
+}
