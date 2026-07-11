@@ -49,7 +49,7 @@ export class Lobby {
       return new Response('expected websocket', { status: 400 });
     }
     const userId = request.headers.get('X-User-Id') ?? '';
-    const nickname = request.headers.get('X-Nickname') ?? '손님';
+    const nickname = request.headers.get('X-Nickname') ?? 'Guest';
     const rating = Number(request.headers.get('X-Rating') ?? '1500');
 
     const pair = new WebSocketPair();

@@ -11,7 +11,7 @@ function eq(a: [WingSetup, WingSetup], b: [WingSetup, WingSetup]) {
   return a[0] === b[0] && a[1] === b[1];
 }
 
-/** Lets a player choose their opening formation (포진). */
+/** Lets a player choose their opening formation. */
 export function FormationPicker({ label, value, onChange }: Props) {
   return (
     <div className="setup-group">

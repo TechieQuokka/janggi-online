@@ -1,6 +1,6 @@
 import type { Setup, WingSetup } from '@janggi/engine';
 
-/** The four opening formations (포진): each wing places either the horse or the
+/** The four opening formations: each wing places either the horse or the
  *  elephant on the outside. 'MS' = horse outer / elephant inner. */
 export interface Formation {
   id: string;

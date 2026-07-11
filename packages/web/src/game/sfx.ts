@@ -1,6 +1,6 @@
 /** Procedurally synthesised "wooden piece" sounds via the Web Audio API — no
  *  audio assets, no copyright concerns. A soft knock for moves, a sharper,
- *  louder double-strike ("뙇") for captures. */
+ *  louder double-strike ("thwack") for captures. */
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -92,7 +92,7 @@ export function playMove(): void {
   knock(c, { freq: 220, dur: 0.11, gain: 0.22, noiseFreq: 1400, noiseGain: 0.1, noiseDur: 0.045 });
 }
 
-/** Louder, sharper double-strike "뙇" when a piece is captured. */
+/** Louder, sharper double-strike "thwack" when a piece is captured. */
 export function playCapture(): void {
   const c = audio();
   if (!c) return;

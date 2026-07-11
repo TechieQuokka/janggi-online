@@ -80,7 +80,7 @@ export class GameRoom {
     if (!this.data) return new Response('room not initialized', { status: 404 });
 
     const userId = request.headers.get('X-User-Id') ?? '';
-    const nickname = request.headers.get('X-Nickname') ?? '손님';
+    const nickname = request.headers.get('X-Nickname') ?? 'Guest';
     const side: Side | null =
       this.data.players.cho.userId === userId
         ? 'cho'

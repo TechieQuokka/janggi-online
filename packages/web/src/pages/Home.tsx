@@ -4,7 +4,7 @@ export function Home() {
   return (
     <div className="page home">
       <header className="topbar">
-        <span className="logo">Janggi 장기</span>
+        <span className="logo">Janggi</span>
       </header>
       <main className="home-menu">
         <h1>Janggi Online</h1>

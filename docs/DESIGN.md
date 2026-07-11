@@ -13,7 +13,7 @@ Build an online **Janggi (Korean chess)** service modeled after Kakao Janggi:
 - Real-time online matches with a game **clock**.
 - **Free chat** (in-room and lobby).
 - **Google sign-in** (OAuth2).
-- **Grade (급수)** display backed by a numeric **rating**.
+- **Grade (geup/dan)** display backed by a numeric **rating**.
 - **Ranked** matchmaking that updates rating and records history.
 - **AI opponent** for solo play (client-side).
 - **Desktop-first** UI that also works on mobile phones (responsive).
@@ -80,7 +80,7 @@ end-of-game detection. Network complexity is added last, on top of verified rule
 ## 5. Rules Engine (`packages/engine`)
 
 ### Board & pieces
-- Board: **9 files × 10 ranks**. Palace (궁성) is a 3×3 area with diagonal lines per side.
+- Board: **9 files × 10 ranks**. Palace (gungseong) is a 3×3 area with diagonal lines per side.
 - Sides: **Han (漢, red)** and **Cho (楚, green)**.
 - Pieces: General (將/漢/楚), Guard ×2, Horse ×2, Elephant ×2, Chariot ×2,
   Cannon ×2, Soldier ×5.
@@ -94,16 +94,16 @@ end-of-game detection. Network complexity is added last, on top of verified rule
 ### Special rules to implement
 - Check / respond-to-check / **checkmate**.
 - **Cho (楚) moves first**; **Han (漢)** gets a 1.5-point handicap (deom) as compensation.
-- **Bikjang (빅장)** — when the generals face on an open file, the side to move may break
+- **Bikjang (facing generals)** — when the generals face on an open file, the side to move may break
   it or **pass**, and passing draws the game. Merely facing is a legal, continuable position.
-- **Pass move (한수쉼)** is legal.
+- **Pass move** is legal.
 - Repetition handling.
-- **Point counting (점수제)** for draws: Chariot 13, Cannon 7, Horse 5, Elephant 3,
+- **Point counting** for draws: Chariot 13, Cannon 7, Horse 5, Elephant 3,
   Guard 3, Soldier 2, General 0; Han gets the +1.5 deom (because Cho moves first).
-- **Opening setup** — each side may choose Horse/Elephant arrangement (상마상마 / 마상마상 …).
+- **Opening setup** — each side may choose Horse/Elephant arrangement (sangma-sangma / masang-masang, etc.).
 
 ### Design decisions
-- Store **moves list**, derive board by replay. Single source of truth; free game record (기보).
+- Store **moves list**, derive board by replay. Single source of truth; free game record (gibo).
 - Pure functions, exhaustive unit tests per piece and per special rule.
 
 ---
@@ -269,8 +269,8 @@ Guests may play **AI / local**; **ranked & chat** require login.
 ## 9. Rating & Grade
 
 - **ELO** to start (simple, standard); swappable for Glicko-2 later.
-- Grade (급수) is a **display mapping** of the numeric rating, held as a code constant
-  table (frequently tuned), not in the DB. Kakao-style 급/단 labels, e.g.:
+- Grade (geup/dan) is a **display mapping** of the numeric rating, held as a code constant
+  table (frequently tuned), not in the DB. Kakao-style dan/gup labels, e.g.:
 
 ```
    ~1000   18–13 geup      1400–1500  5–3 geup
@@ -433,11 +433,11 @@ Gotchas:
 
 ## 15. Resolved Defaults (recommended values, now implemented)
 
-- **Starting rating**: 1500 (`packages/protocol/grade.ts`). Grade bands 18급→4단 defined there.
+- **Starting rating**: 1500 (`packages/protocol/grade.ts`). Grade bands 18 gup to 4 dan defined there.
 - **Time control**: 600s main + 30s increment (`DEFAULT_TIME_CONTROL`).
 - **Chat logs**: not persisted (ephemeral, relayed through the DO).
 - **Draws**: bikjang (pass while generals face) and threefold repetition; point-count shown in local play.
-- **Formation (포진)**: each player picks their horse/elephant arrangement before the game
+- **Formation**: each player picks their horse/elephant arrangement before the game
   (4 presets). Local/AI pick client-side; online sends the choice with the queue request.
 - **UI language**: English (piece glyphs remain hanja).
 - **Matchmaker**: single global `Lobby` DO holding the queues (FIFO with nearest-rating pairing).

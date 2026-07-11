@@ -18,7 +18,7 @@ export interface Piece {
 export type Square = number;
 
 /** A move from one square to another. A capture is implied when `to` holds an
- *  enemy piece. The pass move (한수쉼) is represented by {@link PASS_MOVE}. */
+ *  enemy piece. The pass move is represented by {@link PASS_MOVE}. */
 export interface Move {
   readonly from: Square;
   readonly to: Square;
@@ -31,8 +31,8 @@ export function isPass(move: Move): boolean {
   return move.from < 0;
 }
 
-/** Horse/Elephant placement for one wing. 'MS' = horse then elephant (마상),
- *  'SM' = elephant then horse (상마) reading outward from the chariot. */
+/** Horse/Elephant placement for one wing. 'MS' = horse then elephant,
+ *  'SM' = elephant then horse, reading outward from the chariot. */
 export type WingSetup = 'MS' | 'SM';
 
 /** Opening setup: each side independently chooses the arrangement of its two

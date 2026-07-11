@@ -71,7 +71,7 @@ export default {
       const profile = await exchangeCode(env, code);
       let user = await getUserByGoogleSub(env.DB, profile.sub);
       if (!user) {
-        const nickname = (profile.name ?? profile.email ?? '기사') + '#' + profile.sub.slice(-4);
+        const nickname = (profile.name ?? profile.email ?? 'Player') + '#' + profile.sub.slice(-4);
         user = await createUser(env.DB, profile.sub, profile.email, nickname, profile.picture);
       }
       const rating = await getRating(env.DB, user.id);
