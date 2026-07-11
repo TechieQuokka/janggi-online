@@ -1,6 +1,6 @@
 import { type Move, type Piece } from '@janggi/engine';
+import { AnimatedPiece } from './AnimatedPiece.js';
 import { CELL, HEIGHT, PALACE_DIAGONALS, WIDTH, pointOf, squarePoint } from './coords.js';
-import { PieceView } from './Piece.js';
 import { usePieceLayout } from './usePieceLayout.js';
 
 interface Props {
@@ -61,41 +61,22 @@ export function BoardSvg({
         })}
       </g>
 
-      {/* last move marker */}
-      {lastMove && lastMove.from >= 0 && (
-        <>
-          {[lastMove.from, lastMove.to].map((sqi) => {
-            const pt = squarePoint(sqi, flipped);
-            return (
-              <rect
-                key={`lm${sqi}`}
-                x={pt.x - CELL / 2}
-                y={pt.y - CELL / 2}
-                width={CELL}
-                height={CELL}
-                fill="#f2b100"
-                opacity={0.18}
-              />
-            );
-          })}
-        </>
-      )}
-
-      {/* pieces — keyed by stable identity, positioned by transform. The
-          transition is always present so a moved piece's transform change
-          animates (adding it only on the moving frame would not fire). */}
+      {/* pieces — keyed by stable identity, positioned by transform. Each piece
+          animates its own move (slide + swell) via the Web Animations API; the
+          piece that just moved wears a fluorescent halo instead of a box. */}
       {placed.map((p) => {
         const pt = squarePoint(p.square, flipped);
         return (
-          <g
+          <AnimatedPiece
             key={p.id}
-            style={{
-              transform: `translate(${pt.x}px, ${pt.y}px)`,
-              transition: 'transform 0.22s ease-out',
-            }}
-          >
-            <PieceView piece={p.piece} selected={selected === p.square} inCheck={checkSquare === p.square} />
-          </g>
+            x={pt.x}
+            y={pt.y}
+            flipped={flipped}
+            piece={p.piece}
+            selected={selected === p.square}
+            inCheck={checkSquare === p.square}
+            lastMoved={lastMove != null && lastMove.to === p.square && lastMove.from >= 0}
+          />
         );
       })}
 
