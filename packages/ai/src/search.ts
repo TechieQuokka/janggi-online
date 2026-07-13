@@ -57,14 +57,18 @@ export interface SearchResult {
 }
 
 /** Picks the best move for the side to move at the given search depth.
- *  Returns {move:null} when the game is already over. */
+ *  Returns {move:null} when the game is already over. `rootMoves`, when given,
+ *  restricts the choices at the root (e.g. to exclude forbidden repetitions);
+ *  the deeper search is unaffected. */
 export function searchBestMove(
   board: readonly (Piece | null)[],
   turn: Side,
   depth: number,
+  rootMoves?: readonly Move[],
 ): SearchResult {
   const node: Node = { board, turn };
-  const moves = orderMoves(board, legalMoves(board, turn));
+  const base = rootMoves && rootMoves.length > 0 ? rootMoves.slice() : legalMoves(board, turn);
+  const moves = orderMoves(board, base);
   if (moves.length === 0) {
     if (isInCheck(board, turn)) return { move: null, score: -MATE };
     return { move: PASS_MOVE, score: evaluate(board, turn) };

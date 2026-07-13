@@ -133,6 +133,8 @@ export function GameView({ game, top, bottom, flipped, onToggleFlip, timeControl
         />
       </div>
 
+      {game.notice && <div className="game-toast">{game.notice}</div>}
+
       <button className="panel-toggle" onClick={() => setPanelOpen(true)}>
         ☰ Menu
       </button>

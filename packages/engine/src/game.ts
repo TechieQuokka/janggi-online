@@ -115,12 +115,31 @@ export function generalsFacing(board: readonly (Piece | null)[]): boolean {
   return true;
 }
 
-/** A position is a repetition draw once its key has occurred three times. */
-export function isRepetitionDraw(state: GameState): boolean {
-  const key = state.history[state.history.length - 1];
+/** Repetition is not scored as a draw; instead the move that would repeat a
+ *  position for the Nth time is forbidden. This is that threshold. */
+export const REPETITION_LIMIT = 3;
+
+/** How many times the position reached by playing `move` would have occurred. */
+export function repetitionCountAfter(state: GameState, move: Move): number {
+  const next = applyMove(state, move);
+  const key = next.history[next.history.length - 1];
   let count = 0;
-  for (const h of state.history) if (h === key) count++;
-  return count >= 3;
+  for (const h of next.history) if (h === key) count++;
+  return count;
+}
+
+/** True if `move` would repeat a position too many times, so it is disallowed. */
+export function repeatsPosition(state: GameState, move: Move): boolean {
+  return repetitionCountAfter(state, move) >= REPETITION_LIMIT;
+}
+
+/** Legal moves with forbidden repetitions removed. If *every* move would repeat
+ *  (a genuinely forced position) they are all kept, so a side is never left with
+ *  nothing to play. */
+export function playableMoves(state: GameState): Move[] {
+  const moves = legalMoves(state.board, state.turn);
+  const open = moves.filter((m) => !repeatsPosition(state, m));
+  return open.length > 0 ? open : moves;
 }
 
 /** Whether the side to move may legally pass (not allowed while in check). */
@@ -134,7 +153,8 @@ export function gameResult(state: GameState): GameResult {
   if (state.lastMove && isPass(state.lastMove) && generalsFacing(state.board)) {
     return { status: 'bikjang' };
   }
-  if (isRepetitionDraw(state)) return { status: 'repetition' };
+  // Repetition is no longer a draw — repeating moves are forbidden up front (see
+  // playableMoves / repeatsPosition), so play simply continues here.
   const moves = legalMoves(state.board, state.turn);
   if (moves.length === 0 && isInCheck(state.board, state.turn)) {
     return { status: 'checkmate', winner: opponent(state.turn) };

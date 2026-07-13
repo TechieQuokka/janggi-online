@@ -7,6 +7,8 @@ import {
   gameResult,
   isInCheck,
   legalMoves,
+  playableMoves,
+  repeatsPosition,
   type GameState,
   type Move,
   type Setup,
@@ -22,6 +24,8 @@ export interface JanggiGame {
   checkSquare: number | null;
   result: ReturnType<typeof gameResult>;
   canPass: boolean;
+  /** Transient message for the player (e.g. a blocked repetition), or null. */
+  notice: string | null;
   /** Increments on reset/undo; pass to the board so it doesn't animate a jump. */
   generation: number;
   /** Number of plies that can be taken back. */
@@ -52,6 +56,13 @@ export function useJanggiGame(
   const [lastMove, setLastMove] = useState<Move | null>(null);
   const [generation, setGeneration] = useState(0);
   const [past, setPast] = useState<Past[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const flashNotice = useCallback((msg: string) => {
+    setNotice(msg);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 2200);
+  }, []);
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
   const stateRef = useRef(state);
@@ -63,7 +74,7 @@ export function useJanggiGame(
 
   const result = useMemo(() => gameResult(state), [state]);
   const moves = useMemo(
-    () => (result.status === 'playing' ? legalMoves(state.board, state.turn) : []),
+    () => (result.status === 'playing' ? playableMoves(state) : []),
     [state, result],
   );
   const movesByFrom = useMemo(() => {
@@ -113,15 +124,26 @@ export function useJanggiGame(
       if (result.status !== 'playing') return;
       if (controllable && !controllable(state)) return;
 
-      if (selected != null && legalTargets.has(square)) {
-        play({ from: selected, to: square });
-        return;
+      if (selected != null) {
+        if (legalTargets.has(square)) {
+          play({ from: selected, to: square });
+          return;
+        }
+        // Otherwise-legal move that is only blocked because it repeats a position.
+        const blockedByRepeat =
+          legalMoves(state.board, state.turn).some(
+            (m) => m.from === selected && m.to === square,
+          ) && repeatsPosition(state, { from: selected, to: square });
+        if (blockedByRepeat) {
+          flashNotice("Repetition isn't allowed");
+          return; // keep the piece selected so the player can pick another point
+        }
       }
       const piece = state.board[square];
       if (piece && piece.side === state.turn) setSelected(square);
       else setSelected(null);
     },
-    [result, controllable, state, selected, legalTargets, play],
+    [result, controllable, state, selected, legalTargets, play, flashNotice],
   );
 
   const pass = useCallback(() => {
@@ -144,6 +166,7 @@ export function useJanggiGame(
     checkSquare,
     result,
     canPass: result.status === 'playing' && canPass(state),
+    notice,
     generation,
     undoDepth: past.length,
     clickSquare,

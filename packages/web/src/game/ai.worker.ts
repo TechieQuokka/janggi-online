@@ -7,6 +7,8 @@ export interface AiRequest {
   board: readonly (Piece | null)[];
   turn: Side;
   depth: number;
+  /** Root moves the AI may choose from (repetition-filtered on the main thread). */
+  rootMoves?: readonly Move[];
 }
 export interface AiResponse {
   id: number;
@@ -14,7 +16,7 @@ export interface AiResponse {
 }
 
 self.onmessage = (e: MessageEvent<AiRequest>) => {
-  const { id, board, turn, depth } = e.data;
-  const { move } = searchBestMove(board, turn, depth);
+  const { id, board, turn, depth, rootMoves } = e.data;
+  const { move } = searchBestMove(board, turn, depth, rootMoves);
   (self as DedicatedWorkerGlobalScope).postMessage({ id, move } satisfies AiResponse);
 };

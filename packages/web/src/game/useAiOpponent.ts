@@ -1,4 +1,4 @@
-import type { Side } from '@janggi/engine';
+import { playableMoves, type Side } from '@janggi/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { AiRequest, AiResponse } from './ai.worker.js';
 import type { JanggiGame } from './useJanggiGame.js';
@@ -32,7 +32,14 @@ export function useAiOpponent(game: JanggiGame, aiSide: Side, depth: number): { 
     if (!isAiTurn || !workerRef.current) return;
     const id = ++reqIdRef.current;
     setThinking(true);
-    const req: AiRequest = { id, board: game.state.board, turn: game.state.turn, depth };
+    // Let the AI choose only among non-repeating moves (repetition is forbidden).
+    const req: AiRequest = {
+      id,
+      board: game.state.board,
+      turn: game.state.turn,
+      depth,
+      rootMoves: playableMoves(game.state),
+    };
     // Small delay so the human sees their own move land before the AI replies.
     const t = setTimeout(() => workerRef.current?.postMessage(req), 250);
     // Invalidate this request if the position changes first (e.g. a take-back),

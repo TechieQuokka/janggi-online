@@ -6,6 +6,7 @@ import {
   isInCheck,
   legalMoves,
   opponent,
+  repeatsPosition,
   type GameState,
   type Move,
   type Setup,
@@ -523,6 +524,8 @@ export class GameRoom {
         (m) => m.from === move.from && m.to === move.to,
       );
       if (!legal) return this.sendError(ws, 'illegal move');
+      // Repetition is forbidden rather than drawn: reject the repeating move.
+      if (repeatsPosition(d.game, move)) return this.sendError(ws, "Repetition isn't allowed");
     }
 
     // Deduct clock and apply.
