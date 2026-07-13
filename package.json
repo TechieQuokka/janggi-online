@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "tsc -b",
+    "typecheck": "for p in engine protocol ai web server; do tsc -p packages/$p --noEmit || exit 1; done",
     "dev:web": "npm run dev --workspace @janggi/web"
   },
   "devDependencies": {

@@ -1,11 +1,17 @@
 import type { Side, WingSetup } from '@janggi/engine';
 import {
   DEFAULT_TIME_CONTROL,
+  NO_LIMIT,
+  ROOM_NAME_MAX,
+  ROOM_PASSWORD_MAX,
   gradeOf,
+  isNoLimit,
   type LobbyClientMessage,
   type LobbyServerMessage,
   type Mode,
   type PlayerMeta,
+  type RoomInfo,
+  type TimeControl,
 } from '@janggi/protocol';
 import type { Env } from '../env.js';
 
@@ -26,6 +32,8 @@ const DEFAULT_WINGS: [WingSetup, WingSetup] = ['MS', 'MS'];
 
 export class Lobby {
   private queues: Record<Mode, QueueEntry[]> = { ranked: [], casual: [] };
+  /** Live room directory, maintained by reports from GameRoom DOs. */
+  private rooms: Record<string, RoomInfo> = {};
 
   constructor(
     private state: DurableObjectState,
@@ -37,6 +45,7 @@ export class Lobby {
           ranked: [],
           casual: [],
         };
+      this.rooms = (await this.state.storage.get<Record<string, RoomInfo>>('rooms')) ?? {};
     });
   }
 
@@ -44,7 +53,24 @@ export class Lobby {
     await this.state.storage.put('queues', this.queues);
   }
 
+  private async saveRooms() {
+    await this.state.storage.put('rooms', this.rooms);
+  }
+
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Internal endpoint: GameRoom DOs report their lifecycle here. Not
+    // reachable from the internet — the Worker only forwards WS upgrades.
+    if (url.pathname.endsWith('/room-update') && request.method === 'POST') {
+      const body = (await request.json()) as { room?: RoomInfo; closedId?: string };
+      if (body.closedId) delete this.rooms[body.closedId];
+      if (body.room) this.rooms[body.room.id] = body.room;
+      await this.saveRooms();
+      this.broadcastRooms();
+      return Response.json({ ok: true });
+    }
+
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('expected websocket', { status: 400 });
     }
@@ -57,6 +83,7 @@ export class Lobby {
     server.serializeAttachment({ userId, nickname, rating } satisfies LobbyAttachment);
     this.state.acceptWebSocket(server);
     this.broadcastOnline();
+    this.trySend(server, { t: 'rooms', rooms: this.roomList() });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -84,6 +111,9 @@ export class Lobby {
       case 'queue':
         await this.enqueue(msg.mode, att, msg.formation ?? DEFAULT_WINGS);
         break;
+      case 'createRoom':
+        await this.createRoom(ws, att, msg);
+        break;
     }
   }
 
@@ -97,6 +127,69 @@ export class Lobby {
   async webSocketError(ws: WebSocket) {
     await this.webSocketClose(ws);
   }
+
+  /* ------------------------------- Rooms --------------------------------- */
+
+  private roomList(): RoomInfo[] {
+    return Object.values(this.rooms).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  private async createRoom(
+    ws: WebSocket,
+    att: LobbyAttachment,
+    msg: Extract<LobbyClientMessage, { t: 'createRoom' }>,
+  ) {
+    const name = msg.name.trim().slice(0, ROOM_NAME_MAX) || `${att.nickname}'s room`;
+    const password = msg.password?.slice(0, ROOM_PASSWORD_MAX) || undefined;
+    const raw = msg.timeControl;
+    const timeControl: TimeControl = isNoLimit(raw)
+      ? NO_LIMIT
+      : {
+          main: Math.min(Math.max(Math.round(raw.main), 0), 3600),
+          byoyomi: Math.min(Math.max(Math.round(raw.byoyomi), 5), 120),
+          periods: Math.min(Math.max(Math.round(raw.periods), 0), 9),
+        };
+    const roomId = crypto.randomUUID();
+
+    const stub = this.env.GAME_ROOM.get(this.env.GAME_ROOM.idFromName(roomId));
+    const res = await stub
+      .fetch('https://do/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          roomId,
+          roomName: name,
+          mode: msg.mode,
+          timeControl,
+          password,
+          hostUserId: att.userId,
+        }),
+      })
+      .catch(() => null);
+    if (!res?.ok) {
+      this.trySend(ws, { t: 'error', message: 'could not create room' });
+      return;
+    }
+
+    this.rooms[roomId] = {
+      id: roomId,
+      name,
+      host: att.nickname,
+      hostGrade: gradeOf(att.rating),
+      mode: msg.mode,
+      timeControl,
+      locked: !!password,
+      status: 'waiting',
+      seats: { cho: null, han: null },
+      spectators: 0,
+      quick: false,
+      createdAt: Date.now(),
+    };
+    await this.saveRooms();
+    this.broadcastRooms();
+    this.trySend(ws, { t: 'roomCreated', roomId });
+  }
+
+  /* ---------------------------- Quick match ------------------------------ */
 
   private removeFromQueues(userId: string) {
     for (const mode of Object.keys(this.queues) as Mode[]) {
@@ -147,6 +240,7 @@ export class Lobby {
     await stub.fetch('https://do/init', {
       method: 'POST',
       body: JSON.stringify({
+        roomId: gameId,
         mode,
         timeControl: DEFAULT_TIME_CONTROL,
         players: { han: meta(hanEntry), cho: meta(choEntry) },
@@ -154,9 +248,29 @@ export class Lobby {
       }),
     });
 
+    // Quick matches appear in the directory too, so others can spectate.
+    this.rooms[gameId] = {
+      id: gameId,
+      name: 'Quick match',
+      host: choEntry.nickname,
+      hostGrade: gradeOf(choEntry.rating),
+      mode,
+      timeControl: DEFAULT_TIME_CONTROL,
+      locked: false,
+      status: 'playing',
+      seats: { cho: choEntry.nickname, han: hanEntry.nickname },
+      spectators: 0,
+      quick: true,
+      createdAt: Date.now(),
+    };
+    await this.saveRooms();
+    this.broadcastRooms();
+
     this.sendToUser(hanEntry.userId, { t: 'matched', gameId, side: 'han' as Side });
     this.sendToUser(choEntry.userId, { t: 'matched', gameId, side: 'cho' as Side });
   }
+
+  /* ----------------------------- Messaging ------------------------------- */
 
   private sendToUser(userId: string, msg: LobbyServerMessage) {
     for (const ws of this.state.getWebSockets()) {
@@ -171,6 +285,10 @@ export class Lobby {
 
   private broadcastOnline() {
     this.broadcast({ t: 'online', count: this.state.getWebSockets().length });
+  }
+
+  private broadcastRooms() {
+    this.broadcast({ t: 'rooms', rooms: this.roomList() });
   }
 
   private trySend(ws: WebSocket, msg: LobbyServerMessage) {

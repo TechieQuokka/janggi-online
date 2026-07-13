@@ -3,9 +3,18 @@ main = "src/index.ts"
 compatibility_date = "2024-11-06"
 compatibility_flags = ["nodejs_compat"]
 
-# Public URL of the deployed frontend / API origin. Overridden per environment.
+# The Worker serves the built web app too (single domain: first-party session
+# cookie, no CORS in production). Unmatched paths fall through to the Worker,
+# whose final fallback returns the SPA shell via the ASSETS binding.
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Public URL of the deployed frontend / API origin.
+# Local dev overrides this via .dev.vars (APP_URL=http://localhost:5173).
 [vars]
-APP_URL = "http://localhost:5173"
+APP_URL = "https://janggi-server.adamstudio.workers.dev"
 
 [[durable_objects.bindings]]
 name = "GAME_ROOM"
@@ -15,14 +24,15 @@ class_name = "GameRoom"
 name = "LOBBY"
 class_name = "Lobby"
 
+# SQLite-backed DO classes: required on the Workers free plan.
 [[migrations]]
 tag = "v1"
-new_classes = ["GameRoom", "Lobby"]
+new_sqlite_classes = ["GameRoom", "Lobby"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "janggi-db"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "59c70b2a-aa4f-4b1e-a792-a5e49e5225e7"
 
 # Secrets (set via `wrangler secret put ...`):
-#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, JWT_SECRET
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, JWT_SECRET, TURNSTILE_SECRET_KEY

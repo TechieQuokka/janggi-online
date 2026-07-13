@@ -16,27 +16,38 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the full architecture.
 | `packages/web` | React + Vite client. SVG board, local/AI/online play, chat. |
 | `packages/server` | Cloudflare Worker: Google OAuth, WebSocket routing, `GameRoom` / `Lobby` Durable Objects, D1, ELO ranking. |
 
+## Access model
+
+The whole app is **members-only**: without a session the client shows only the
+sign-in gate. Sign-in requires passing a Cloudflare **Turnstile** bot check,
+then Google OAuth. Every API/WS route except `/api/me` and `/auth/*` rejects
+anonymous requests — anonymous traffic never reaches D1 or the Durable
+Objects, which protects the free-tier quota.
+
 ## Develop
 
 ```bash
 npm install
 npm test            # engine + AI unit tests and self-play
 
-# Frontend (http://localhost:5173)
-npm run dev:web
-
-# Backend (http://localhost:8787) — separate terminal
+# Backend (http://localhost:8787)
 cd packages/server
 cp .dev.vars.example .dev.vars   # then fill in secrets (see below)
 npm run db:init                  # create the local D1 schema
 npx wrangler dev
+
+# Frontend (http://localhost:5173) — separate terminal
+npm run dev:web
 ```
 
-Point the web app at the Worker with `packages/web/.env`:
+The Vite dev server proxies `/api`, `/auth` and `/ws` to the Worker, mirroring
+the single-domain production topology — no `VITE_API_URL` needed, cookies are
+first-party, and Google OAuth works locally with the redirect URI
+`http://localhost:5173/auth/google/callback`.
 
-```
-VITE_API_URL=http://localhost:8787
-```
+Turnstile in dev uses Cloudflare's official test keys by default (widget always
+passes). For production set `VITE_TURNSTILE_SITE_KEY` at build time and the
+`TURNSTILE_SECRET_KEY` Worker secret.
 
 ## Phases (all implemented)
 
@@ -54,6 +65,7 @@ wrangler d1 execute janggi-db --file=./src/db/schema.sql
 wrangler secret put GOOGLE_CLIENT_ID
 wrangler secret put GOOGLE_CLIENT_SECRET
 wrangler secret put JWT_SECRET
+wrangler secret put TURNSTILE_SECRET_KEY   # from the Cloudflare Turnstile dashboard
 wrangler deploy
 ```
 

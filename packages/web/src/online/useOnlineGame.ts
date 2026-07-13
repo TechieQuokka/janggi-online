@@ -1,4 +1,4 @@
-import { findGeneral, isInCheck, legalMoves, type Side } from '@janggi/engine';
+import { findGeneral, isInCheck, legalMoves, type Side, type WingSetup } from '@janggi/engine';
 import type { GameServerMessage, GameSnapshot } from '@janggi/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { playCapture, playMove } from '../game/sfx.js';
@@ -11,23 +11,27 @@ export interface OnlineChatLine {
   at: number;
 }
 
-export function useOnlineGame(gameId: string) {
+export function useOnlineGame(gameId: string, password?: string) {
   const [snapshot, setSnapshot] = useState<GameSnapshot | null>(null);
   const [chat, setChat] = useState<OnlineChatLine[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const prevRef = useRef<{ ply: number; count: number }>({ ply: -1, count: 0 });
+  const gotStateRef = useRef(false);
 
   useEffect(() => {
     let closed = false;
     let ws: WebSocket;
     const connect = () => {
-      ws = new WebSocket(`${WS_BASE}/ws/game/${gameId}`);
+      const pw = password ? `?pw=${encodeURIComponent(password)}` : '';
+      ws = new WebSocket(`${WS_BASE}/ws/game/${gameId}${pw}`);
       wsRef.current = ws;
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data as string) as GameServerMessage;
         if (msg.t === 'state') {
+          gotStateRef.current = true;
           const snap = msg.snapshot;
           const count = snap.board.reduce((n, p) => (p ? n + 1 : n), 0);
           if (prevRef.current.ply >= 0 && snap.ply > prevRef.current.ply && snap.lastMove && snap.lastMove.from >= 0) {
@@ -44,7 +48,14 @@ export function useOnlineGame(gameId: string) {
         }
       };
       ws.onclose = () => {
-        if (!closed) setTimeout(connect, 1000); // reconnect → server resends state
+        if (closed) return;
+        // Refused before any state ever arrived: locked room / missing room.
+        // Reconnecting would loop forever, so surface it instead.
+        if (!gotStateRef.current) {
+          setJoinError('Could not join this room (wrong password, or the room is gone).');
+          return;
+        }
+        setTimeout(connect, 1000); // reconnect → server resends state
       };
     };
     connect();
@@ -52,7 +63,7 @@ export function useOnlineGame(gameId: string) {
       closed = true;
       ws?.close();
     };
-  }, [gameId]);
+  }, [gameId, password]);
 
   const send = useCallback((m: object) => {
     const ws = wsRef.current;
@@ -101,10 +112,18 @@ export function useOnlineGame(gameId: string) {
     checkSquare,
     chat,
     error,
+    joinError,
     canPass,
     clickSquare,
     pass: () => send({ t: 'pass' }),
     resign: () => send({ t: 'resign' }),
     sendChat: (text: string) => send({ t: 'chat', text }),
+    sit: (side: Side) => send({ t: 'sit', side }),
+    stand: () => send({ t: 'stand' }),
+    ready: (formation: [WingSetup, WingSetup]) => send({ t: 'ready', formation }),
+    unready: () => send({ t: 'unready' }),
+    rematch: () => send({ t: 'rematch' }),
+    undoRequest: () => send({ t: 'undoRequest' }),
+    undoRespond: (accept: boolean) => send({ t: 'undoResponse', accept }),
   };
 }

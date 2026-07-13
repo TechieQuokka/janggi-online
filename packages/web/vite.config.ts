@@ -13,4 +13,14 @@ export default defineConfig({
       '@janggi/ai': resolve(__dirname, '../ai/src/index.ts'),
     },
   },
+  // Mirror the production topology (web app and Worker on one domain) in dev:
+  // proxy API/auth/WS to `wrangler dev`, so cookies are first-party and Google
+  // OAuth can use http://localhost:5173/auth/google/callback as redirect URI.
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8787',
+      '/auth': 'http://localhost:8787',
+      '/ws': { target: 'ws://localhost:8787', ws: true },
+    },
+  },
 });

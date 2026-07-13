@@ -6,3 +6,6 @@ dist/
 .env
 .env.*
 coverage/
+.google-oauth-client.json
+# Vite production env only carries public VITE_ values (Turnstile site key).
+!packages/web/.env.production

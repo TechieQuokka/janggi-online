@@ -22,14 +22,23 @@ export interface JanggiGame {
   checkSquare: number | null;
   result: ReturnType<typeof gameResult>;
   canPass: boolean;
-  /** Increments on reset; pass to the board so a new game doesn't animate. */
+  /** Increments on reset/undo; pass to the board so it doesn't animate a jump. */
   generation: number;
+  /** Number of plies that can be taken back. */
+  undoDepth: number;
   /** Handle a click on a board intersection (human input). */
   clickSquare: (square: number) => void;
   /** Apply a move programmatically (e.g. from the AI or the network). */
   play: (move: Move) => void;
   pass: () => void;
+  /** Take back `plies` moves (clamped to what's available). */
+  undo: (plies?: number) => void;
   reset: () => void;
+}
+
+interface Past {
+  state: GameState;
+  lastMove: Move | null;
 }
 
 /** `controllable` optionally locks a side (e.g. the AI's side is not clickable).
@@ -42,8 +51,15 @@ export function useJanggiGame(
   const [selected, setSelected] = useState<number | null>(null);
   const [lastMove, setLastMove] = useState<Move | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [past, setPast] = useState<Past[]>([]);
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const lastMoveRef = useRef(lastMove);
+  lastMoveRef.current = lastMove;
+  const pastRef = useRef(past);
+  pastRef.current = past;
 
   const result = useMemo(() => gameResult(state), [state]);
   const moves = useMemo(
@@ -74,9 +90,22 @@ export function useJanggiGame(
     if (move.from >= 0) {
       (boardRef.current[move.to] != null ? playCapture : playMove)();
     }
+    setPast((p) => [...p, { state: stateRef.current, lastMove: lastMoveRef.current }]);
     setState((s) => applyMove(s, move));
     setLastMove(move);
     setSelected(null);
+  }, []);
+
+  const undo = useCallback((plies = 1) => {
+    const p = pastRef.current;
+    if (p.length === 0) return;
+    const n = Math.min(plies, p.length);
+    const target = p[p.length - n];
+    setState(target.state);
+    setLastMove(target.lastMove);
+    setPast(p.slice(0, p.length - n));
+    setSelected(null);
+    setGeneration((g) => g + 1); // snap instead of animating the reverted move
   }, []);
 
   const clickSquare = useCallback(
@@ -103,6 +132,7 @@ export function useJanggiGame(
     setState(createInitialState(setup));
     setSelected(null);
     setLastMove(null);
+    setPast([]);
     setGeneration((g) => g + 1);
   }, [setup]);
 
@@ -115,9 +145,11 @@ export function useJanggiGame(
     result,
     canPass: result.status === 'playing' && canPass(state),
     generation,
+    undoDepth: past.length,
     clickSquare,
     play,
     pass,
+    undo,
     reset,
   };
 }

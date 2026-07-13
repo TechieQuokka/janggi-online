@@ -35,7 +35,12 @@ export function useAiOpponent(game: JanggiGame, aiSide: Side, depth: number): { 
     const req: AiRequest = { id, board: game.state.board, turn: game.state.turn, depth };
     // Small delay so the human sees their own move land before the AI replies.
     const t = setTimeout(() => workerRef.current?.postMessage(req), 250);
-    return () => clearTimeout(t);
+    // Invalidate this request if the position changes first (e.g. a take-back),
+    // so a late worker reply for the old position is never applied.
+    return () => {
+      clearTimeout(t);
+      reqIdRef.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAiTurn, game.state, depth, aiSide]);
 

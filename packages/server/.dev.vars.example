@@ -2,3 +2,8 @@
 GOOGLE_CLIENT_ID=your-google-oauth-client-id
 GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
 JWT_SECRET=any-long-random-string
+# Cloudflare Turnstile. The value below is the official "always passes" test
+# secret — fine for local dev; use your real secret key in production.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Local dev origin (overrides the production APP_URL in wrangler.toml).
+APP_URL=http://localhost:5173

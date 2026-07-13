@@ -1,5 +1,6 @@
 import { gradeOf } from '@janggi/protocol';
 import { exchangeCode, googleAuthUrl } from './auth/google.js';
+import { verifyTurnstile } from './auth/turnstile.js';
 import {
   clearCookie,
   readCookie,
@@ -22,9 +23,10 @@ function cors(env: Env): Record<string, string> {
   };
 }
 
-function json(data: unknown, env: Env, extraHeaders: Record<string, string> = {}): Response {
+function json(data: unknown, env: Env, status = 200): Response {
   return new Response(JSON.stringify(data), {
-    headers: { 'Content-Type': 'application/json', ...cors(env), ...extraHeaders },
+    status,
+    headers: { 'Content-Type': 'application/json', ...cors(env) },
   });
 }
 
@@ -46,7 +48,17 @@ export default {
     }
 
     // ---- Google OAuth ----
+    // Sign-in is the only door into the service, and it is bot-gated: the
+    // client must present a fresh Turnstile token before we start OAuth.
     if (path === '/auth/google/login') {
+      const tsToken = url.searchParams.get('cf_turnstile');
+      const ip = request.headers.get('CF-Connecting-IP');
+      if (!tsToken || !(await verifyTurnstile(env, tsToken, ip))) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `${env.APP_URL.replace(/\/$/, '')}/?auth=bot_check_failed` },
+        });
+      }
       const state = crypto.randomUUID();
       return new Response(null, {
         status: 302,
@@ -105,7 +117,11 @@ export default {
       );
     }
 
+    // Members only, like everything except /api/me and the auth routes: the
+    // free tier is protected by never serving anonymous traffic.
     if (path === '/api/ranking') {
+      const id = await identity(request, env);
+      if (!id) return json({ error: 'unauthorized' }, env, 401);
       const rows = await leaderboard(env.DB);
       return json({ ranking: rows }, env);
     }
@@ -130,6 +146,8 @@ export default {
       return stub.fetch(fwd);
     }
 
-    return new Response('not found', { status: 404 });
+    // Anything else is a client-side route or a static file: hand it to the
+    // assets binding (single-page-application fallback serves index.html).
+    return env.ASSETS.fetch(request);
   },
 };
